@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "106463540270",
+    "project_id": "message-e3f4a",
+    "storage_bucket": "message-e3f4a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:106463540270:android:e17e7a1021426af5b05bbf",
+        "android_client_info": {
+          "package_name": "com.example.mymesender"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBGxY4zRZBXghkK5mzFkHbLzXxtDbRa1vI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

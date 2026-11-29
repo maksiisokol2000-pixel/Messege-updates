@@ -1,0 +1,25 @@
+# Android
+*.iml
+.gradle
+/local.properties
+/.idea
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Keystore (ВАЖНО: не загружаем ключ на GitHub!)
+*.jks
+*.keystore
+
+# Секреты и токены (КРИТИЧНО!)
+.github_token
+opencode.json
+
+# Временные файлы, скрипты и логи
+*.ps1
+build-log.txt
+*.bak
+.kotlin/
