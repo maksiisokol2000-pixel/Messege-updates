@@ -96,7 +96,7 @@ import java.util.*
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = accent),
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("Обновить", color = Color.White, fontWeight = FontWeight.Bold) }
+                        ) { Text("Установить", color = Color.White, fontWeight = FontWeight.Bold) }
                     }
                 } else if (isVoice) {
     val parts = remember(message.text) {
