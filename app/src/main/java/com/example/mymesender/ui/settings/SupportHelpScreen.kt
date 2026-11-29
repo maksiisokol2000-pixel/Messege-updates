@@ -131,7 +131,7 @@ fun SupportHelpScreen(onBackClick: () -> Unit) {
                             }
                         }, contentPadding = PaddingValues(0.dp)) { Text("Проверить обновления", color = Color(0xFF9F8FFF), fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                     }
-                    if (isCreator) { TextButton(onClick = { showPublishRelease = true }, contentPadding = PaddingValues(0.dp)) { Text("· Рассылка всем", color = Color(0xFF38BDF8), fontSize = 12.sp, fontWeight = FontWeight.Bold) } }
+                    
                 }
             }
         }
@@ -206,41 +206,4 @@ fun SupportHelpScreen(onBackClick: () -> Unit) {
         }
     }
 
-    if (showPublishRelease) {
-        AlertDialog(
-            onDismissRequest = { showPublishRelease = false },
-            title = { Text("Рассылка всем от бота Messege", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = broadcastText,
-                        onValueChange = { broadcastText = it },
-                        label = { Text("Текст обновления для пользователей") },
-                        placeholder = { Text("Дорогие пользователи! Вышло новое обновление...") },
-                        minLines = 3,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = apkLinkInput,
-                        onValueChange = { apkLinkInput = it },
-                        label = { Text("Ссылка на APK (пусто = GitHub автоматически)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    val msgToSend = broadcastText.trim().ifBlank { com.example.mymesender.BuildConfig.RELEASE_NOTES }
-                    val urlToSend = apkLinkInput.trim().ifBlank { com.example.mymesender.BuildConfig.DEFAULT_APK_URL }
-                    showPublishRelease = false
-                    scope.launch {
-                        val cnt = com.example.mymesender.data.CloudMessengerApi.broadcastToAllUsers(msgToSend, urlToSend, com.example.mymesender.BuildConfig.VERSION_CODE, com.example.mymesender.BuildConfig.VERSION_NAME)
-                        android.widget.Toast.makeText(ctx, if (cnt > 0) "Отправлено через бота Messege ($cnt польз.)" else "Ошибка отправки рассылки", android.widget.Toast.LENGTH_LONG).show()
-                    }
-                }) { Text("Отправить всем") }
-            },
-            dismissButton = { TextButton(onClick = { showPublishRelease = false }) { Text("Отмена") } }
-        )
     }
-}

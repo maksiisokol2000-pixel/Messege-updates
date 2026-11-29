@@ -1,75 +1,79 @@
 package com.example.mymesender.util
 
-import android.app.DownloadManager
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.net.Uri
-import android.os.Build
-import android.os.Environment
 import android.widget.Toast
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 
 object AppUpdaterHelper {
-    const val GITHUB_DIRECT_APK = "https://github.com" + "maksiisokol2000-pixel/Messege-updates/releases/latest/download/app-release.apk"
+    const val GITHUB_DIRECT_APK = "https://github.com/" + "maksiisokol2000-pixel/Messege-updates/releases/latest/download/app-release.apk"
 
     fun resolveApkUrl(rawUrl: String): String {
         val clean = rawUrl.trim()
-        return if (clean.contains("releases/latest/download") || clean.endsWith(".apk", true)) clean else GITHUB_DIRECT_APK
+        return if (clean.contains("github.com/maksiisokol2000-pixel") && clean.endsWith(".apk", true)) clean else GITHUB_DIRECT_APK
     }
 
     fun downloadAndInstall(context: Context, rawUrl: String, versionName: String) {
         val finalUrl = resolveApkUrl(rawUrl)
-        try {
-            val fileName = "Messege_v${versionName.ifBlank { "update" }}.apk"
-            val destFile = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), fileName)
-            if (destFile.exists()) destFile.delete()
-
-            val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            val req = DownloadManager.Request(Uri.parse(finalUrl))
-                .setTitle("Обновление Messege v$versionName")
-                .setDescription("Загрузка новой версии приложения...")
-                .setMimeType("application/vnd.android.package-archive")
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
-
-            val downloadId = dm.enqueue(req)
-            Toast.makeText(context, "Скачивание v$versionName началось...", Toast.LENGTH_LONG).show()
-
-            val receiver = object : BroadcastReceiver() {
-                override fun onReceive(ctx: Context, intent: Intent) {
-                    val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
-                    if (id == downloadId) {
-                        try { ctx.applicationContext.unregisterReceiver(this) } catch (_: Exception) {}
-                        installDownloadedApk(ctx, destFile)
+        Toast.makeText(context, "Загрузка обновления v$versionName (подождите ~5 сек)...", Toast.LENGTH_LONG).show()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                var currentUrl = finalUrl
+                var conn: HttpURLConnection? = null
+                for (i in 0..6) {
+                    val c = URL(currentUrl).openConnection() as HttpURLConnection
+                    c.instanceFollowRedirects = false
+                    c.connectTimeout = 15000
+                    c.readTimeout = 30000
+                    c.setRequestProperty("User-Agent", "MessegeAndroidUpdater")
+                    val code = c.responseCode
+                    if (code in 300..399) {
+                        val loc = c.getHeaderField("Location") ?: break
+                        currentUrl = if (loc.startsWith("http")) loc else URL(URL(currentUrl), loc).toString()
+                        c.disconnect()
+                    } else {
+                        conn = c
+                        break
                     }
                 }
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.applicationContext.registerReceiver(receiver, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), Context.RECEIVER_EXPORTED)
-            } else {
-                context.applicationContext.registerReceiver(receiver, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE))
-            }
-        } catch (_: Exception) {
-            try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(finalUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (_: Exception) {}
-        }
-    }
+                val activeConn = conn ?: throw Exception("Ошибка соединения")
+                if (activeConn.responseCode != 200) throw Exception("Сервер вернул код ${activeConn.responseCode}")
 
-    private fun installDownloadedApk(context: Context, file: File) {
-        try {
-            if (!file.exists()) return
-            val apkUri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-            val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(apkUri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val outFile = File(context.cacheDir, "messege_update.apk")
+                if (outFile.exists()) outFile.delete()
+                activeConn.inputStream.use { input ->
+                    FileOutputStream(outFile).use { output ->
+                        input.copyTo(output, 16384)
+                    }
+                }
+                activeConn.disconnect()
+
+                if (!outFile.exists() || outFile.length() < 1_000_000L) {
+                    throw Exception("Файл скачался не полностью (${outFile.length()} байт)")
+                }
+
+                withContext(Dispatchers.Main) {
+                    val apkUri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outFile)
+                    val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(apkUri, "application/vnd.android.package-archive")
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(installIntent)
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(context, "Не удалось скачать: ${e.message}", Toast.LENGTH_LONG).show()
+                }
             }
-            context.startActivity(installIntent)
-        } catch (_: Exception) {
-            Toast.makeText(context, "Файл скачан в Загрузки — нажмите на него в шторке для установки", Toast.LENGTH_LONG).show()
         }
     }
 }

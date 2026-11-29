@@ -165,7 +165,7 @@ class MainActivity : ComponentActivity() {
         val prevKnownTs = maxOf(localExisting?.timestamp ?: 0L, notifiedTimestamps[rc.peerUid] ?: 0L)
         val isFromMe = rc.lastSenderUid.isNotBlank() && (rc.lastSenderUid == uid || rc.lastSenderUid == prof.id); val isChatOpen = route?.startsWith("conversation/") == true && back?.arguments?.getString("chatId") == rc.peerUid; if (isChatOpen && rc.unreadCount > 0) { CloudMessengerApi.markChatRead(uid, rc.peerUid); PushNotificationHelper.cancelChatPush(ctx, rc.peerUid) }; if (!isFromMe && !isChatOpen && rc.unreadCount > 0 && rc.timestamp > prevKnownTs) {
             notifiedTimestamps[rc.peerUid] = rc.timestamp
-            PushNotificationHelper.showPush(ctx, rc.peerName.ifBlank { "Новое сообщение" }, rc.lastMessage, rc.peerUid, rc.unreadCount, false, usersMap[rc.peerUid]?.avatarBase64.orEmpty())
+            // handled by MessageSyncService
             
         } else if (rc.timestamp > (notifiedTimestamps[rc.peerUid] ?: 0L)) {
             notifiedTimestamps[rc.peerUid] = rc.timestamp
@@ -193,7 +193,7 @@ class MainActivity : ComponentActivity() {
                                                 prefs.edit().putInt("bot_seen_ver", rel.versionCode).apply()
                                                 CloudMessengerApi.sendCloudMessage("messege_official", uid, "[UPDATE_CARD:${rel.versionName}|${rel.apkUrl}]\n${rel.releaseNotes}", "Messege", "messege_bot", "", "")
                                                 CloudMessengerApi.ensureBotChatPreview(uid, "СЂСџС™Р‚ Р С›Р В±Р Р…Р С•Р Р†Р В»Р ВµР Р…Р С‘Р Вµ Messege v${rel.versionName}")
-                                                PushNotificationHelper.showPush(ctx, "Messege", "Доступно обновление", "messege_official", 1, false, "")
+                                                
                                             }
                                             if (finalEntities.none { it.id == "messege_official" }) {
                                                 finalEntities.add(ChatEntity(id = "messege_official", title = "Messege", avatarUrl = null, lastMessage = "🚀 Обновление Messege v${rel.versionName}", timestamp = System.currentTimeMillis(), unreadCount = if (isNewRel) 1 else 0))
@@ -232,7 +232,7 @@ class MainActivity : ComponentActivity() {
                                                 prefs.edit().putInt("bot_seen_ver", rel.versionCode).apply()
                                                 CloudMessengerApi.sendCloudMessage("messege_official", uid, "[UPDATE_CARD:${rel.versionName}|${rel.apkUrl}]\n${rel.releaseNotes}", "Messege", "messege_bot", "", "")
                                                 CloudMessengerApi.ensureBotChatPreview(uid, "СЂСџС™Р‚ Р С›Р В±Р Р…Р С•Р Р†Р В»Р ВµР Р…Р С‘Р Вµ Messege v${rel.versionName}")
-                                                PushNotificationHelper.showPush(ctx, "Messege", "Доступно обновление", "messege_official", 1, false, "")
+                                                
                                             }
                                             if (finalEntities.none { it.id == "messege_official" }) {
                                                 finalEntities.add(ChatEntity(id = "messege_official", title = "Messege", avatarUrl = null, lastMessage = "🚀 Обновление Messege v${rel.versionName}", timestamp = System.currentTimeMillis(), unreadCount = if (isNewRel) 1 else 0))
@@ -285,6 +285,17 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        // Уведомляем Compose о новом интенте
+        val targetChat = intent?.getStringExtra("open_chat_id").orEmpty()
+        if (targetChat.isNotBlank()) {
+            intent?.removeExtra("open_chat_id")
+            // Этот код сработает при следующем запуске LaunchedEffect, если использовать shared flow
+            // Но проще: здесь можно напрямую навигировать через глобальный navController, если он доступен
         }
     }
 }

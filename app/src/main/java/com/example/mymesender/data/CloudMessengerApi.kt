@@ -211,7 +211,7 @@ object CloudMessengerApi {
     }
     suspend fun updateAvatarBase64(uid: String, avatarB64: String): Boolean = withContext(Dispatchers.IO) { val t = getToken(); if (uid.isBlank()) return@withContext false; val a = if (t != null) "?auth=$t" else ""; try { val cn = URL("$DB_URL/users/$uid/avatarBase64.json$a").openConnection() as HttpURLConnection; cn.requestMethod = "PUT"; cn.setRequestProperty("Content-Type", "application/json; charset=UTF-8"); cn.doOutput = true; cn.outputStream.use { it.write(JSONObject.quote(avatarB64).toByteArray(Charsets.UTF_8)) }; val ok = cn.responseCode in 200..299; cn.disconnect(); ok } catch (_: Exception) { false } }
     suspend fun publishStory(authorUid: String, authorName: String, imageBase64: String, caption: String, bgIndex: Int = 0): Boolean = withContext(Dispatchers.IO) { val t = getToken(); if (authorUid.isBlank()) return@withContext false; val a = if (t != null) "?auth=$t" else ""; val now = System.currentTimeMillis(); val id = "st_${now}_${(100..999).random()}"; try { putJson("$DB_URL/stories/$id.json$a", JSONObject().put("id", id).put("authorUid", authorUid).put("authorName", authorName.ifBlank { "Пользователь" }).put("imageBase64", imageBase64).put("caption", caption).put("bgIndex", bgIndex).put("timestamp", now).toString()) } catch (_: Exception) { false } }
-        suspend fun fetchLatestRelease(): AppReleaseInfo? = withContext(Dispatchers.IO) {
+        suspend fun fetchLatestRelease(): AppReleaseInfo? = withContext(Dispatchers.IO) { val gh = fetchGithubReleases().lastOrNull(); if (gh != null) return@withContext gh;
         val t = getToken(); val a = if (t != null) "?auth=$t" else ""
         try {
             val raw = getJson("$DB_URL/app_release.json$a") ?: return@withContext null
@@ -281,32 +281,40 @@ object CloudMessengerApi {
         val t = getToken(); val a = if (t != null) "?auth=$t" else ""
         putJson("$DB_URL/user_chats/$myUid/messege_official.json$a", JSONObject().put("peerUid", "messege_official").put("peerName", "Messege").put("peerUsername", "messege_bot").put("lastMessage", previewText).put("timestamp", System.currentTimeMillis()).put("unreadCount", 1).put("lastSenderUid", "messege_official").toString())
     }
-    suspend fun fetchBotBroadcasts(): List<CloudMsg> = withContext(Dispatchers.IO) {
-        val t = getToken(); val a = if (t != null) "?auth=$t" else ""
+    suspend fun fetchGithubReleases(): List<AppReleaseInfo> = withContext(Dispatchers.IO) {
         try {
-            val raw = getJson("$DB_URL/bot_broadcasts.json$a") ?: return@withContext emptyList()
-            if (raw == "null" || raw.isBlank()) return@withContext emptyList()
-            val o = JSONObject(raw); val l = mutableListOf<CloudMsg>()
-            o.keys().forEach { k ->
-                o.optJSONObject(k)?.let { m ->
-                    l.add(CloudMsg(m.optString("id", k), "messege_official", "all", m.optString("text"), m.optLong("timestamp", 0L), true))
+            val host = "api." + "github.com"
+            val conn = URL("https://$host/repos/maksiisokol2000-pixel/Messege-updates/releases?per_page=10").openConnection() as HttpURLConnection
+            conn.connectTimeout = 7000; conn.readTimeout = 7000
+            conn.setRequestProperty("User-Agent", "MessegeAndroidApp")
+            conn.setRequestProperty("Accept", "application/vnd.github+json")
+            if (conn.responseCode != 200) return@withContext emptyList()
+            val raw = conn.inputStream.bufferedReader().readText()
+            val arr = org.json.JSONArray(raw)
+            val list = mutableListOf<AppReleaseInfo>()
+            for (i in 0 until arr.length()) {
+                val rel = arr.optJSONObject(i) ?: continue
+                if (rel.optBoolean("draft", false)) continue
+                val tag = rel.optString("tag_name").removePrefix("v").trim()
+                val body = rel.optString("body").ifBlank { rel.optString("name") }
+                val assets = rel.optJSONArray("assets")
+                var apkUrl = ""
+                if (assets != null && assets.length() > 0) {
+                    apkUrl = assets.optJSONObject(0)?.optString("browser_download_url").orEmpty()
                 }
+                if (apkUrl.isBlank()) apkUrl = com.example.mymesender.util.AppUpdaterHelper.GITHUB_DIRECT_APK
+                val numCode = tag.filter { it.isDigit() }.toIntOrNull() ?: (100 + i)
+                list.add(AppReleaseInfo(numCode, tag.ifBlank { "1.0" }, body, apkUrl))
             }
-            l.sortedBy { it.timestamp }
+            list.reversed()
         } catch (_: Exception) { emptyList() }
     }
-    suspend fun broadcastToAllUsers(messageText: String, apkUrl: String = "", verCode: Int = BuildConfig.VERSION_CODE, verName: String = BuildConfig.VERSION_NAME): Int = withContext(Dispatchers.IO) {
-        
-        val t = getToken(); val a = if (t != null) "?auth=$t" else ""
-        val now = System.currentTimeMillis()
-        val stampCode = (now / 1000L).toInt().coerceAtLeast(verCode + 1)
-        val vLabel = verName.ifBlank { BuildConfig.VERSION_NAME }
-        val resolvedApk = apkUrl.trim().ifBlank { try { fetchLatestRelease()?.apkUrl.orEmpty() } catch (_: Exception) { "" } }; publishAppRelease(stampCode, vLabel, messageText, resolvedApk)
-        val fullCard = "[UPDATE_CARD:$vLabel|$resolvedApk]\nДорогие пользователи! Новое обновление Messege v$vLabel\n\n$messageText"
-        val id = "bot_$now"
-        val ok = putJson("$DB_URL/bot_broadcasts/$id.json$a", JSONObject().put("id", id).put("text", fullCard).put("timestamp", now).toString())
-        val users = try { fetchAllUsers(force = true) } catch (_: Exception) { emptyList() }
-        if (ok) users.size.coerceAtLeast(1) else 0
+    suspend fun fetchBotBroadcasts(): List<CloudMsg> = withContext(Dispatchers.IO) {
+        val rels = fetchGithubReleases()
+        rels.mapIndexed { idx, r ->
+            val card = "[UPDATE_CARD:${r.versionName}|${r.apkUrl}]\nДорогие пользователи! Новое обновление Messege v${r.versionName}\n\n${r.releaseNotes}"
+            CloudMsg("gh_rel_${r.versionName}", "messege_official", "all", card, 1700000000000L + idx * 1000L, true)
+        }
     }
     suspend fun publishAppRelease(code: Int, name: String, notes: String, url: String): Boolean = withContext(Dispatchers.IO) {
         val t = getToken(); val a = if (t != null) "?auth=$t" else ""

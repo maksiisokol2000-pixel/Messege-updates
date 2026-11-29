@@ -31,7 +31,7 @@ import com.google.firebase.auth.FirebaseAuth; import kotlinx.coroutines.delay; i
         )
     }
     val allWithBot = remember(chats, botPinnedChat) {
-        listOf(botPinnedChat) + chats.filterNot { it.id == "messege_official" }.sortedByDescending { it.timestamp }
+        chats.sortedWith(compareByDescending<ChatEntity> { it.timestamp })
     }
     val filtered = remember(allWithBot, query, selectedTab) {
         allWithBot.filter { c -> val msg = if (c.lastMessage.startsWith("[VOICE")) "Голосовое сообщение" else if (c.lastMessage.startsWith("[IMG_B64:")) "Фотография" else if (c.lastMessage.startsWith("[VID_B64:")) "Видеозапись" else c.lastMessage; val matchQ = query.isBlank() || c.title.contains(query, true) || msg.contains(query, true); val matchT = when (selectedTab) { "ALL" -> true; "PERSONAL" -> !c.title.contains("Команда", true) && !c.title.contains("Группа", true); "UNREAD" -> c.unreadCount > 0; else -> true }; matchQ && matchT } }
@@ -159,8 +159,32 @@ import com.google.firebase.auth.FirebaseAuth; import kotlinx.coroutines.delay; i
                                         else -> chat.lastMessage
                                     }
                                     val isHighlight = !liveStatus.isNullOrBlank() || chat.lastMessage.startsWith("[VOICE") || chat.lastMessage.startsWith("[IMG_B64:") || chat.lastMessage.startsWith("[VID_B64:")
-                                    Text(subText, fontSize = 14.sp, color = if (isHighlight) Color(0xFF8B5CF6) else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                    if (chat.unreadCount > 0) { Spacer(Modifier.width(8.dp)); Box(Modifier.defaultMinSize(21.dp, 21.dp).clip(CircleShape).background(Color(0xFF8B5CF6)).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) { Text(chat.unreadCount.toString(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White) } }
+                                    Text(
+    text = subText,
+    fontSize = 14.sp,
+    color = if (chat.unreadCount > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+    fontWeight = if (chat.unreadCount > 0) FontWeight.SemiBold else FontWeight.Normal,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    modifier = Modifier.weight(1f)
+)
+                                    if (chat.unreadCount > 0) {
+    Spacer(Modifier.width(6.dp))
+    Box(
+        Modifier.defaultMinSize(22.dp, 22.dp)
+            .clip(CircleShape)
+            .background(accent) // Используем акцентный цвет приложения
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = if (chat.unreadCount > 99) "99+" else chat.unreadCount.toString(),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.White
+        )
+    }
+}
                                     else if (isPinned) { Spacer(Modifier.width(8.dp)); Icon(Icons.Rounded.PushPin, null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(0.65f), modifier = Modifier.size(16.dp)) }
                                 }
                             }
