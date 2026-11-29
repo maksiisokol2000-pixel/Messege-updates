@@ -23,7 +23,7 @@ android {
 
         signingConfigs {
         create("release") {
-            storeFile = file("C:/Users/maksi/messege-release.jks")
+            storeFile = file("app/keystore.jks")
             storePassword = "messege123"
             keyAlias = "messege"
             keyPassword = "messege123"
