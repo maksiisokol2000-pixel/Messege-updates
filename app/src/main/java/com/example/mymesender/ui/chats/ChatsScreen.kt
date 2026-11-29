@@ -139,7 +139,7 @@ import com.google.firebase.auth.FirebaseAuth; import kotlinx.coroutines.delay; i
                                         else Text(chat.title.take(1).uppercase(), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = accent)
                                     }
                                 }
-                                val isPeerOnline = !isPinned && (((System.currentTimeMillis() - (cloudUsers[chat.id]?.lastSeen ?: 0L)) < 25000L) || !liveStatus.isNullOrBlank()); if (isPeerOnline) Box(Modifier.align(Alignment.BottomEnd).offset(x = (-1).dp, y = (-1).dp).size(14.dp).clip(CircleShape).background(Color(0xFF22C55E)).border(2.2.dp, MaterialTheme.colorScheme.background, CircleShape))
+                                val isPeerOnline = !isPinned && (((System.currentTimeMillis() - (cloudUsers[chat.id]?.lastSeen ?: 0L)) < 60000L) || (!liveStatus.isNullOrBlank() && !liveStatus!!.contains("был", ignoreCase = true))); if (isPeerOnline) Box(Modifier.align(Alignment.BottomEnd).offset(x = (-1).dp, y = (-1).dp).size(14.dp).clip(CircleShape).background(Color(0xFF22C55E)).border(2.2.dp, MaterialTheme.colorScheme.background, CircleShape))
                             }
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
