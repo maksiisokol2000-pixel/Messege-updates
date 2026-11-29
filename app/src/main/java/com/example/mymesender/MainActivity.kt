@@ -1,4 +1,6 @@
 package com.example.mymesender
+import android.content.Context
+import android.content.Intent
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -287,16 +289,7 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-    override fun onNewIntent(intent: Intent?) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        // Уведомляем Compose о новом интенте
-        val targetChat = intent?.getStringExtra("open_chat_id").orEmpty()
-        if (targetChat.isNotBlank()) {
-            intent?.removeExtra("open_chat_id")
-            // Этот код сработает при следующем запуске LaunchedEffect, если использовать shared flow
-            // Но проще: здесь можно напрямую навигировать через глобальный navController, если он доступен
-        }
+    
     }
 }
 

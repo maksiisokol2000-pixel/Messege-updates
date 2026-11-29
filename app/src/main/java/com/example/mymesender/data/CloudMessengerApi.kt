@@ -320,5 +320,17 @@ object CloudMessengerApi {
         val t = getToken(); val a = if (t != null) "?auth=$t" else ""
         try { putJson("$DB_URL/app_release.json$a", JSONObject().put("versionCode", code).put("versionName", name).put("releaseNotes", notes).put("apkUrl", url).put("timestamp", System.currentTimeMillis()).toString()) } catch (_: Exception) { false }
     }
-    suspend fun fetchActiveStories(): List<CloudStory> = withContext(Dispatchers.IO) { val t = getToken(); val a = if (t != null) "?auth=$t" else ""; try { val raw = getJson("$DB_URL/stories.json$a") ?: return@withContext emptyList(); if (raw == "null" || raw.isBlank()) return@withContext emptyList(); val o = JSONObject(raw); val cutoff = System.currentTimeMillis() - 86400000L; val l = mutableListOf<CloudStory>(); o.keys().forEach { k -> o.optJSONObject(k)?.let { s -> if (s.optLong("timestamp", 0L) < cutoff) deleteJson("$DB_URL/stories/$k.json$a") else l.add(CloudStory(s.optString("id", k), s.optString("authorUid"), s.optString("authorName", "Пользователь"), s.optString("imageBase64"), s.optString("caption"), s.optInt("bgIndex", 0), s.optLong("timestamp", 0L))) } }; l.sortedByDescending { it.timestamp } } catch (_: Exception) { emptyList() } }
+    suspend fun fetchActiveStories(): List<CloudStory> = withContext(Dispatchers.IO) { val t = getToken(); val a = if (t != null) "?auth=$t" else ""; try { val raw = getJson("$DB_URL/stories.json$a") ?: return@withContext emptyList(); if (raw == "null" || raw.isBlank()) return@withContext emptyList(); val o = JSONObject(raw); val cutoff = System.currentTimeMillis() - 86400000L; val l = mutableListOf<CloudStory>(); o.keys().forEach { k -> o.optJSONObject(k)?.let { s -> if (s.optLong("timestamp", 0L) < cutoff) deleteJson("$DB_URL/stories/$k.json$a") else l.add(CloudStory(s.optString("id", k), s.optString("authorUid"), s.optString("authorName", "Пользователь"), s.optString("imageBase64"), s.optString("caption"), s.optInt("bgIndex", 0), s.optLong("timestamp", 0L))) } }; l.sortedByDescending { it.timestamp } } catch (_: Exception) { emptyList() } }    suspend fun broadcastToAllUsers(messageText: String, apkUrl: String = "", verCode: Int = 0, verName: String = ""): Int = withContext(Dispatchers.IO) {
+        if (!isCreatorAccount()) return@withContext 0
+        val users = fetchAllUsers(force = true); var sent = 0
+        val vLabel = verName.ifBlank { com.example.mymesender.BuildConfig.VERSION_NAME }
+        val fullText = "[UPDATE_CARD:$vLabel|$apkUrl]\n$messageText"
+        users.forEach { u ->
+            if (u.uid.isNotBlank()) {
+                val ok = sendCloudMessage("messege_official", u.uid, fullText, "Messege Bot", "messege_bot", u.name, u.username)
+                if (ok) sent++
+            }
+        }
+        sent
+    }
 }
