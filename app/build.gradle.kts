@@ -14,8 +14,8 @@ android {
         applicationId = "com.example.mymesender"
         minSdk = 26
         targetSdk = 35
-        versionCode = 35
-        versionName = "1.35"
+        versionCode = 36
+        versionName = "1.36"
         buildConfigField("String", "DEFAULT_APK_URL", "\"https://github.com/maksiisokol2000-pixel/Messege-updates/releases/latest/download/app-release.apk\"")
         buildConfigField("String", "RELEASE_NOTES", "\"v1.35: Описание нового обновления\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
