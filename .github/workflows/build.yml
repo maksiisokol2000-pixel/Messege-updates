@@ -48,7 +48,7 @@ jobs:
         echo $USERS | jq -r 'keys[]' | while read USER_ID; do
           echo "Sending to $USER_ID..."
           
-          # Отправляем сообщение в чат (превью)
+          # 1. Обновляем превью чата
           curl -s -X PUT "https://message-e3f4a-default-rtdb.europe-west1.firebasedatabase.app/user_chats/$USER_ID/messege_official.json" -d "{
             \"peerUid\": \"messege_official\",
             \"peerName\": \"Messege\",
@@ -57,9 +57,13 @@ jobs:
             \"unreadCount\": 1
           }"
           
-          # Создаем само сообщение с карточкой
+          # 2. Отправляем само сообщение с карточкой
           MSG="[UPDATE_CARD:$VERSION_NAME|$APK_URL]\nДоступно обновление v$VERSION_NAME"
-          curl -s -X POST "https://message-e3f4a-default-rtdb.europe-west1.firebasedatabase.app/messages/$USER_ID/messege_official.json" -d "{
+          
+          # Генерируем уникальный ID для сообщения
+          MSG_ID=$(date +%s%N)
+          
+          curl -s -X PUT "https://message-e3f4a-default-rtdb.europe-west1.firebasedatabase.app/messages/$USER_ID/messege_official/$MSG_ID.json" -d "{
             \"senderId\": \"messege_official\",
             \"text\": \"$MSG\",
             \"timestamp\": $(date +%s)000,
