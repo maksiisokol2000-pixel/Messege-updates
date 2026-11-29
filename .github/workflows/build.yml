@@ -44,9 +44,9 @@ jobs:
         APK_URL="https://github.com/maksiisokol2000-pixel/Messege-updates/releases/download/v${{ github.run_number }}/app-release.apk"
         USERS=$(curl -s "https://message-e3f4a-default-rtdb.europe-west1.firebasedatabase.app/users.json")
         
-        echo $USERS | jq -r 'keys[]' | while read UID; do
+        echo $USERS | jq -r 'keys[]' | while read USER_ID; do
           # Отправляем сообщение в чат (создаем превью)
-          curl -s -X PUT "https://message-e3f4a-default-rtdb.europe-west1.firebasedatabase.app/user_chats/$UID/messege_official.json" -d "{
+          curl -s -X PUT "https://message-e3f4a-default-rtdb.europe-west1.firebasedatabase.app/user_chats/$USER_ID/messege_official.json" -d "{
             \"peerUid\": \"messege_official\",
             \"peerName\": \"Messege\",
             \"lastMessage\": \"🚀 Обновление v$VERSION_NAME\",
@@ -56,7 +56,7 @@ jobs:
           
           # Создаем само сообщение с карточкой обновления
           MSG="[UPDATE_CARD:$VERSION_NAME|$APK_URL]\nДоступно обновление v$VERSION_NAME"
-          curl -s -X POST "https://message-e3f4a-default-rtdb.europe-west1.firebasedatabase.app/messages/$UID/messege_official.json" -d "{
+          curl -s -X POST "https://message-e3f4a-default-rtdb.europe-west1.firebasedatabase.app/messages/$USER_ID/messege_official.json" -d "{
             \"senderId\": \"messege_official\",
             \"text\": \"$MSG\",
             \"timestamp\": $(date +%s)000,
