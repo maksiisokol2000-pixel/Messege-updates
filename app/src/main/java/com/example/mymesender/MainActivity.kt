@@ -1,4 +1,4 @@
-package com.example.mymesender
+﻿package com.example.mymesender
 import android.content.Context
 import android.content.Intent
 import androidx.compose.material3.Text
@@ -290,18 +290,4 @@ class MainActivity : ComponentActivity() {
         }
     }
     
-    }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
