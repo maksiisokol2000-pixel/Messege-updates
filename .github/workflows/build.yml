@@ -42,10 +42,13 @@ jobs:
       run: |
         VERSION_NAME=$(grep 'versionName =' app/build.gradle.kts | awk -F'\"' '{print $2}')
         APK_URL="https://github.com/maksiisokol2000-pixel/Messege-updates/releases/download/v${{ github.run_number }}/app-release.apk"
+        
         USERS=$(curl -s "https://message-e3f4a-default-rtdb.europe-west1.firebasedatabase.app/users.json")
         
         echo $USERS | jq -r 'keys[]' | while read USER_ID; do
-          # Отправляем сообщение в чат (создаем превью)
+          echo "Sending to $USER_ID..."
+          
+          # Отправляем сообщение в чат (превью)
           curl -s -X PUT "https://message-e3f4a-default-rtdb.europe-west1.firebasedatabase.app/user_chats/$USER_ID/messege_official.json" -d "{
             \"peerUid\": \"messege_official\",
             \"peerName\": \"Messege\",
@@ -54,7 +57,7 @@ jobs:
             \"unreadCount\": 1
           }"
           
-          # Создаем само сообщение с карточкой обновления
+          # Создаем само сообщение с карточкой
           MSG="[UPDATE_CARD:$VERSION_NAME|$APK_URL]\nДоступно обновление v$VERSION_NAME"
           curl -s -X POST "https://message-e3f4a-default-rtdb.europe-west1.firebasedatabase.app/messages/$USER_ID/messege_official.json" -d "{
             \"senderId\": \"messege_official\",
